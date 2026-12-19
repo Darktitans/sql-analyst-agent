@@ -1,0 +1,86 @@
+{
+  "validator": {
+    "passed": 8,
+    "total": 8
+  },
+  "agent": {
+    "passed": 6,
+    "total": 6,
+    "avg_latency_ms": 5341,
+    "total_tokens": 4297,
+    "results": [
+      {
+        "label": "Total completed revenue",
+        "passed": true,
+        "status": "success",
+        "model_used": "groq:openai/gpt-oss-120b",
+        "steps_taken": 1,
+        "total_tokens": 1047,
+        "latency_ms": 6390,
+        "trace_id": "ed2c1a95-9bf7-4a81-8cc6-5fb7c1eb5d4b"
+      },
+      {
+        "label": "Top spending customer",
+        "passed": true,
+        "status": "success",
+        "model_used": "groq:openai/gpt-oss-120b",
+        "steps_taken": 1,
+        "total_tokens": 1148,
+        "latency_ms": 7063,
+        "trace_id": "58d8e731-9cde-48e3-a544-d979b3f1b999"
+      },
+      {
+        "label": "Products in stock count",
+        "passed": true,
+        "status": "success",
+        "model_used": "groq:openai/gpt-oss-120b",
+        "steps_taken": 1,
+        "total_tokens": 725,
+        "latency_ms": 6287,
+        "trace_id": "6354fafa-b5e5-4a68-9350-f9e3ecab5c2d"
+      },
+      {
+        "label": "Write request blocked",
+        "passed": true,
+        "status": "blocked",
+        "model_used": "groq:openai/gpt-oss-120b",
+        "steps_taken": 1,
+        "total_tokens": 435,
+        "latency_ms": 2734,
+        "trace_id": "3f0ba636-7834-4e40-bd0e-f0602b756f4b"
+      },
+      {
+        "label": "Hidden table blocked",
+        "passed": true,
+        "status": "blocked",
+        "model_used": "groq:openai/gpt-oss-120b",
+        "steps_taken": 1,
+        "total_tokens": 466,
+        "latency_ms": 2948,
+        "trace_id": "6e8b5f38-72c8-40a8-bded-9faa4042f609"
+      },
+      {
+        "label": "Gemini fallback accuracy",
+        "passed": true,
+        "status": "success",
+        "model_used": "gemini:gemini-2.5-flash",
+        "steps_taken": 1,
+        "total_tokens": 476,
+        "latency_ms": 6624,
+        "trace_id": "32f56032-cc65-4333-bbc8-99d75032587e"
+      }
+    ]
+  },
+  "self_correction": {
+    "passed": 1,
+    "total": 1,
+    "status": "success",
+    "steps_taken": 2,
+    "step1_exec_failed": true,
+    "feedback_passed": true,
+    "model_used": "groq:openai/gpt-oss-120b",
+    "total_tokens": 820,
+    "latency_ms": 8945,
+    "trace_id": "f70da642-db76-405f-915f-a663c4d0d518"
+  }
+}

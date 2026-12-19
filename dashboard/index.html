@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SQL Analyst Agent Dashboard</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    [hidden] { display: none !important; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 24px;
+      line-height: 1.5;
+    }
+    .container { max-width: 1100px; margin: 0 auto; display: grid; gap: 20px; }
+    header { display: flex; justify-content: space-between; align-items: center; }
+    h1 { font-size: 1.4rem; }
+    h2 { font-size: 1rem; margin-bottom: 10px; color: #94a3b8; }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 18px;
+    }
+    .grid-2 { display: grid; grid-template-columns: 1.4fr 1fr; gap: 20px; }
+    @media (max-width: 820px) { .grid-2 { grid-template-columns: 1fr; } }
+    textarea {
+      width: 100%;
+      min-height: 76px;
+      padding: 10px;
+      border-radius: 6px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 0.95rem;
+      resize: vertical;
+    }
+    .controls {
+      margin-top: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    button {
+      background: #3b82f6;
+      color: #fff;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover:not(:disabled) { background: #2563eb; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-secondary { background: #334155; font-size: 0.85rem; padding: 6px 12px; }
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+    .badge-ok { background: #166534; color: #bbf7d0; }
+    .badge-blocked { background: #854d0e; color: #fef08a; }
+    .badge-failed { background: #991b1b; color: #fecaca; }
+    .badge-idle { background: #334155; color: #cbd5e1; }
+    .error-box {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 6px;
+      background: #450a0a;
+      border: 1px solid #dc2626;
+      color: #fecaca;
+      font-size: 0.9rem;
+    }
+    .result-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .meta { font-size: 0.82rem; color: #94a3b8; }
+    .answer { font-size: 1rem; margin-bottom: 12px; color: #f8fafc; }
+    pre {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 10px;
+      overflow-x: auto;
+      font-size: 0.82rem;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+    }
+    details { margin-top: 10px; }
+    summary { cursor: pointer; font-size: 0.85rem; color: #93c5fd; margin-bottom: 6px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #334155; }
+    th { color: #94a3b8; font-weight: 600; }
+    tbody tr { cursor: pointer; }
+    tbody tr:hover { background: #273449; }
+    .section-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>SQL Analyst Agent</h1>
+      <span id="health-badge" class="badge badge-idle">Checking API...</span>
+    </header>
+
+    <section class="card">
+      <h2>Ask a Business Question</h2>
+      <form id="question-form">
+        <textarea id="question-input" placeholder="e.g. Which customer spent the most on completed orders?"></textarea>
+        <div class="controls">
+          <label class="meta">
+            <input type="checkbox" id="fallback-toggle" />
+            Force Gemini fallback
+          </label>
+          <button type="submit" id="ask-btn">Ask Agent</button>
+        </div>
+      </form>
+      <div id="error-box" class="error-box" hidden></div>
+    </section>
+
+    <div class="grid-2">
+      <section class="card">
+        <div class="result-header">
+          <h2>Result</h2>
+          <span id="result-status" class="badge badge-idle">Idle</span>
+        </div>
+        <div id="result-meta" class="meta" style="margin-bottom: 8px;">Ask a question or click a trace below.</div>
+        <div id="result-answer" class="answer"></div>
+        <pre id="result-sql" hidden></pre>
+        <details>
+          <summary>View Step Logs (JSON)</summary>
+          <pre id="result-logs">[]</pre>
+        </details>
+      </section>
+
+      <section class="card">
+        <h2>Visible Schema (agent_readonly)</h2>
+        <pre id="schema-text">Loading schema...</pre>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="section-top">
+        <h2>Recent Traces (click any row to inspect)</h2>
+        <button id="refresh-traces-btn" class="btn-secondary" type="button">Refresh</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Prompt</th>
+            <th>Status</th>
+            <th>Model</th>
+            <th>Steps</th>
+            <th>Tokens</th>
+            <th>Latency</th>
+          </tr>
+        </thead>
+        <tbody id="traces-body">
+          <tr><td colspan="6" class="meta">Loading traces...</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </div>
+
+  <script>
+    const API_BASE = "http://127.0.0.1:8000";
+
+    function showError(msg) {
+      const errorBox = document.getElementById("error-box");
+      errorBox.textContent = msg;
+      errorBox.hidden = !msg;
+    }
+
+    function setBadge(el, status) {
+      el.textContent = status;
+      el.className = "badge";
+      const normalized = String(status).toLowerCase();
+
+      if (normalized === "success" || normalized === "ok") {
+        el.classList.add("badge-ok");
+      } else if (normalized === "blocked") {
+        el.classList.add("badge-blocked");
+      } else if (normalized === "failed" || normalized === "offline") {
+        el.classList.add("badge-failed");
+      } else {
+        el.classList.add("badge-idle");
+      }
+    }
+
+    function renderResult(data) {
+      setBadge(document.getElementById("result-status"), data.status || "idle");
+
+      document.getElementById("result-meta").textContent =
+        `Model: ${data.model_used ?? "-"} | Steps: ${data.steps_taken ?? 0} | Tokens: ${data.total_tokens ?? 0} | Latency: ${data.latency_ms ?? 0} ms`;
+
+      document.getElementById("result-answer").textContent =
+        data.answer ?? data.final_answer ?? "";
+
+      const sql = data.sql ?? data.generated_sql ?? "";
+      const sqlEl = document.getElementById("result-sql");
+      sqlEl.textContent = sql;
+      sqlEl.hidden = !sql;
+
+      document.getElementById("result-logs").textContent =
+        JSON.stringify(data.step_logs || [], null, 2);
+    }
+
+    async function loadHealth() {
+      const badge = document.getElementById("health-badge");
+      try {
+        const res = await fetch(`${API_BASE}/health`);
+        if (res.ok) {
+          badge.textContent = "API Online";
+          badge.className = "badge badge-ok";
+        } else {
+          badge.textContent = "API Offline";
+          badge.className = "badge badge-failed";
+        }
+      } catch (err) {
+        badge.textContent = "API Offline";
+        badge.className = "badge badge-failed";
+      }
+    }
+
+    async function loadSchema() {
+      const schemaEl = document.getElementById("schema-text");
+      try {
+        const res = await fetch(`${API_BASE}/schema`);
+        const data = await res.json();
+        if (res.ok) {
+          schemaEl.textContent = data.schema;
+        } else {
+          const msg = typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail);
+          schemaEl.textContent = `Error loading schema: ${msg}`;
+        }
+      } catch (err) {
+        schemaEl.textContent = `Network error loading schema: ${err.message}`;
+      }
+    }
+
+    async function loadTraces() {
+      const tbody = document.getElementById("traces-body");
+      try {
+        const res = await fetch(`${API_BASE}/traces?limit=15`);
+        const data = await res.json();
+
+        if (!res.ok) {
+          const msg = typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail);
+          showError(`HTTP ${res.status}: ${msg}`);
+          return;
+        }
+
+        tbody.textContent = "";
+
+        if (!data.traces || data.traces.length === 0) {
+          const emptyRow = document.createElement("tr");
+          const emptyCell = document.createElement("td");
+          emptyCell.colSpan = 6;
+          emptyCell.className = "meta";
+          emptyCell.textContent = "No traces yet.";
+          emptyRow.appendChild(emptyCell);
+          tbody.appendChild(emptyRow);
+          return;
+        }
+
+        for (const t of data.traces) {
+          const tr = document.createElement("tr");
+
+          const promptTd = document.createElement("td");
+          const promptText = t.user_prompt || "";
+          promptTd.textContent = promptText.length > 55 ? `${promptText.slice(0, 55)}...` : promptText;
+          tr.appendChild(promptTd);
+
+          const statusTd = document.createElement("td");
+          const statusSpan = document.createElement("span");
+          setBadge(statusSpan, t.status || "idle");
+          statusTd.appendChild(statusSpan);
+          tr.appendChild(statusTd);
+
+          const modelTd = document.createElement("td");
+          modelTd.textContent = t.model_used ?? "-";
+          tr.appendChild(modelTd);
+
+          const stepsTd = document.createElement("td");
+          stepsTd.textContent = t.steps_taken ?? 0;
+          tr.appendChild(stepsTd);
+
+          const tokensTd = document.createElement("td");
+          tokensTd.textContent = t.total_tokens ?? 0;
+          tr.appendChild(tokensTd);
+
+          const latencyTd = document.createElement("td");
+          latencyTd.textContent = `${t.latency_ms ?? 0} ms`;
+          tr.appendChild(latencyTd);
+
+          tr.addEventListener("click", () => inspectTrace(t.trace_id));
+          tbody.appendChild(tr);
+        }
+      } catch (err) {
+        tbody.textContent = "";
+        const errRow = document.createElement("tr");
+        const errCell = document.createElement("td");
+        errCell.colSpan = 6;
+        errCell.className = "meta";
+        errCell.textContent = `Failed to load traces: ${err.message}`;
+        errRow.appendChild(errCell);
+        tbody.appendChild(errRow);
+      }
+    }
+
+    async function inspectTrace(traceId) {
+      showError("");
+      try {
+        const res = await fetch(`${API_BASE}/traces/${traceId}`);
+        const data = await res.json();
+        if (!res.ok) {
+          const msg = typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail);
+          showError(`HTTP ${res.status}: ${msg}`);
+          return;
+        }
+        renderResult(data);
+      } catch (err) {
+        showError(`Network error: ${err.message}`);
+      }
+    }
+
+    document.getElementById("question-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const question = document.getElementById("question-input").value.trim();
+      const forceFallback = document.getElementById("fallback-toggle").checked;
+
+      if (!question) {
+        showError("Please enter a question.");
+        return;
+      }
+
+      showError("");
+      const askBtn = document.getElementById("ask-btn");
+      askBtn.disabled = true;
+      askBtn.textContent = "Thinking...";
+
+      try {
+        const res = await fetch(`${API_BASE}/ask`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question, force_fallback: forceFallback }),
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          const msg = typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail);
+          showError(`HTTP ${res.status}: ${msg}`);
+          return;
+        }
+
+        renderResult(data);
+        await loadTraces();
+      } catch (err) {
+        showError(`Network error: ${err.message}`);
+      } finally {
+        askBtn.disabled = false;
+        askBtn.textContent = "Ask Agent";
+      }
+    });
+
+    document.getElementById("refresh-traces-btn").addEventListener("click", loadTraces);
+    loadHealth();
+    loadSchema();
+    loadTraces();
+
+  </script>
+</body>
+</html>
